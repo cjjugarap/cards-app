@@ -195,7 +195,7 @@ img{max-width:100%}
           <label>Max reviews per day<input type="number" id="revcap" inputmode="numeric" min="0" max="9999" step="1"></label>
           <label>Suspend after lapses<input type="number" id="leechat" inputmode="numeric" min="0" max="99" step="1"></label>
         </div>
-        <label>Search with<select id="engine"><option value="bing">Bing</option><option value="google">Google</option><option value="ddg">DuckDuckGo</option></select></label>
+        <label>Search with<select id="engine"><option value="bingapp">Bing app</option><option value="bing">Bing in the browser</option><option value="google">Google</option><option value="ddg">DuckDuckGo</option></select></label>
         <label>Interval fuzz<select id="fuzz"><option value="1">On</option><option value="0">Off</option></select></label>
         <label>Break reminder<select id="brkmin"><option value="0">Off</option><option value="25">After 25 minutes of studying</option><option value="35">After 35 minutes of studying</option><option value="40">After 40 minutes of studying</option></select></label>
         <p class="lstat">The reminder counts time spent answering cards; a pause longer than 3 minutes is not counted. It never blocks you.</p>
@@ -344,7 +344,7 @@ img{max-width:100%}
     <p>One card for each distinct question in the source bank, worded as it appeared. Chapter, heading and page start empty; you fill them in on the back of a card. A suggested chapter, where the study-guide text supports one, is shown there as a suggestion only.</p>
     <details id="ver"><summary style="font-size:.75rem;padding:4px 0;cursor:pointer"><b>Build v29</b> &middot; 23 Dec 2026 &middot; what changed</summary>
       <ul class="log">
-        <li><b>v29</b> See it and learn more (Videos, Images and Web; pick Bing, Google or DuckDuckGo in Study options), under the question before you answer (searches use the question only, so the answer is not given away) and under the grade buttons after, and on the back in Browse: one-tap Videos and Images searches built from the question and answer, an Edit search box that remembers your words, and your own saved links per card (kept in your backup).</li>
+        <li><b>v29</b> See it and learn more (Videos, Images and Web; Web opens the Bing app, or pick Bing in the browser, Google or DuckDuckGo in Study options), under the question before you answer (searches use the question only, so the answer is not given away) and under the grade buttons after, and on the back in Browse: one-tap Videos and Images searches built from the question and answer, an Edit search box that remembers your words, and your own saved links per card (kept in your backup).</li>
         <li><b>v28</b> Fixed stray backslashes showing in card text (can\'t now reads can't).</li>
         <li><b>v27</b> Text size setting (Small, Default, Large, Extra large) for the question, choices and answers, and a larger question by default in test mode.</li>
         <li><b>v26</b> Unlocking no longer waits on the browser&rsquo;s key storage: if saving or reading the remembered key hangs, the app carries on instead of staying on Checking.</li>
@@ -388,7 +388,7 @@ window.startApp = function(PAY){
 
   var LOC = lsGet(LS.loc,{});                 // card id -> {chapter, heading, page}
   var SRS = lsGet(LS.srs,{});                 // card id -> serialized FSRS card + log
-  var SET = Object.assign({newPerDay:20, retention:0.9, order:'bank', scope:'all', reviewCap:200, engine:'bing', leechAt:8, fuzz:true, style:'answer', breakMin:0, textSize:1, seed:Math.floor(Math.random()*1e9)}, lsGet(LS.set,{}));
+  var SET = Object.assign({newPerDay:20, retention:0.9, order:'bank', scope:'all', reviewCap:200, engine:'bingapp', leechAt:8, fuzz:true, style:'answer', breakMin:0, textSize:1, seed:Math.floor(Math.random()*1e9)}, lsGet(LS.set,{}));
   // card id -> {susp:bool, leech:bool, bury:ms epoch the burial ends, at:ISO of last change}; an entry with susp false is kept so a restore does not undo an unsuspend
   var FLAGS = lsGet(LS.flags,{});
   function setFlag(id,patch){ var f=Object.assign({},FLAGS[id]||{},patch,{at:new Date().toISOString()}); FLAGS[id]=f; lsSet(LS.flags,FLAGS); }
@@ -631,8 +631,9 @@ window.startApp = function(PAY){
   function showLearn(p,id,pre){
     pre=!!pre; learnPre[p]=pre; var q=linkQuery(id,pre), e=encodeURIComponent(q);
     $(p+'rfvid').href='https://www.youtube.com/results?search_query='+e;
-    var EN={bing:['https://www.bing.com/search?q=','https://www.bing.com/images/search?q='],google:['https://www.google.com/search?q=','https://www.google.com/search?tbm=isch&q='],ddg:['https://duckduckgo.com/?q=','https://duckduckgo.com/?iax=images&ia=images&q=']}[SET.engine]||['https://www.bing.com/search?q=','https://www.bing.com/images/search?q='];
+    var EN={bingapp:['https://www.bing.com/search?q=','https://www.bing.com/images/search?q='],bing:['https://www.bing.com/search?q=','https://www.bing.com/images/search?q='],google:['https://www.google.com/search?q=','https://www.google.com/search?tbm=isch&q='],ddg:['https://duckduckgo.com/?q=','https://duckduckgo.com/?iax=images&ia=images&q=']}[SET.engine]||['https://www.bing.com/search?q=','https://www.bing.com/images/search?q='];
     $(p+'rfweb').href=EN[0]+e; $(p+'rfimg').href=EN[1]+e;
+    if(SET.engine==='bingapp') $(p+'rfweb').setAttribute('data-app','bingapp://search?q='+e); else $(p+'rfweb').removeAttribute('data-app');
     $(p+'rfq').textContent=q; $(p+'rfin').value=q; $(p+'rfed').hidden=true; $(p+'rfeb').hidden=pre; $(p+'rfst').textContent='';
     var ul=$(p+'rfls'); ul.innerHTML=''; var l=(LINKS[id]&&LINKS[id].urls)||[];
     if(!l.length){ var li0=document.createElement('li'); li0.style.paddingRight='12px'; li0.style.color='var(--muted)'; li0.style.fontSize='.85rem'; li0.textContent='None yet. Paste a video, diagram or article you liked.'; ul.appendChild(li0); }
@@ -665,6 +666,12 @@ window.startApp = function(PAY){
       LINKS[id].urls.push({u:u,t:host,at:new Date().toISOString()}); saveLinks(id);
       $(p+'rfurl').value=''; showLearn(p,id,learnPre[p]); $(p+'rfst').textContent='Saved.';
     }
+    $(p+'rfweb').addEventListener('click',function(ev){
+      var app=this.getAttribute('data-app'); if(!app) return;
+      ev.preventDefault(); var self=this; $(p+'rfst').textContent='Opening the Bing app…';
+      location.href=app;
+      setTimeout(function(){ if(!document.hidden){ self.removeAttribute('data-app'); $(p+'rfst').textContent='The Bing app did not open. Tap Web again to search in your browser instead.'; } },1500);
+    });
     $(p+'rfadd').addEventListener('click',addLink);
     $(p+'rfurl').addEventListener('keydown',function(e){ if(e.key==='Enter'){ e.preventDefault(); addLink(); } });
   });
@@ -844,7 +851,7 @@ window.startApp = function(PAY){
     var o2=document.createElement('option'); o2.value='none'; o2.textContent='Cards with no chapter filled in'; sel.appendChild(o2);
     sel.value=cur; if(sel.value!==cur){ SET.scope='all'; sel.value='all'; }
   }
-  function loadSettingsUI(){ $('newperday').value=SET.newPerDay; $('retention').value=String(SET.retention); $('neworder').value=SET.order; $('cstyle').value=SET.style||'answer'; $('tsize').value=String(SET.textSize||1); $('brkmin').value=String(SET.breakMin||0); $('revcap').value=SET.reviewCap; $('leechat').value=SET.leechAt; $('fuzz').value=SET.fuzz===false?'0':'1'; $('engine').value=SET.engine||'bing'; $('fsw').value=Array.isArray(SET.w)?SET.w.join(', '):''; renderScope(); }
+  function loadSettingsUI(){ $('newperday').value=SET.newPerDay; $('retention').value=String(SET.retention); $('neworder').value=SET.order; $('cstyle').value=SET.style||'answer'; $('tsize').value=String(SET.textSize||1); $('brkmin').value=String(SET.breakMin||0); $('revcap').value=SET.reviewCap; $('leechat').value=SET.leechAt; $('fuzz').value=SET.fuzz===false?'0':'1'; $('engine').value=SET.engine||'bingapp'; $('fsw').value=Array.isArray(SET.w)?SET.w.join(', '):''; renderScope(); }
   function saveWeights(){
     var raw=$('fsw').value.trim(), msg=$('fswmsg');
     if(!raw){ delete SET.w; lsSet(LS.set,SET); mkSched(); msg.textContent='Using the default weights.'; showStudy(); return; }
@@ -859,7 +866,7 @@ window.startApp = function(PAY){
   applyTextSize();
   function saveSettings(){
     SET.newPerDay=Math.max(0,Math.min(N,parseInt($('newperday').value,10)||0)); SET.retention=parseFloat($('retention').value)||0.9; SET.order=$('neworder').value; SET.scope=$('scope').value; SET.style=$('cstyle').value; SET.textSize=parseFloat($('tsize').value)||1; applyTextSize(); SET.breakMin=parseInt($('brkmin').value,10)||0; if(!SET.breakMin) $('brk').hidden=true;
-    SET.reviewCap=Math.max(0,Math.min(9999,parseInt($('revcap').value,10)||0)); SET.leechAt=Math.max(0,Math.min(99,parseInt($('leechat').value,10)||0)); SET.fuzz=$('fuzz').value!=='0'; SET.engine=$('engine').value||'bing';
+    SET.reviewCap=Math.max(0,Math.min(9999,parseInt($('revcap').value,10)||0)); SET.leechAt=Math.max(0,Math.min(99,parseInt($('leechat').value,10)||0)); SET.fuzz=$('fuzz').value!=='0'; SET.engine=$('engine').value||'bingapp';
     lsSet(LS.set,SET); mkSched(); if(db) dbWrite('settings','main',SET); showStudy();
   }
   ['newperday','retention','neworder','scope','tsize','cstyle','revcap','leechat','fuzz','engine','brkmin'].forEach(function(k){ $(k).addEventListener('change',saveSettings); });
