@@ -238,7 +238,7 @@ img{max-width:100%}
       <button type="button" class="g4" data-g="4"><b>Easy</b><small id="i4"></small></button>
     </div>
     <details class="tools" id="smore" hidden><summary>Memory hook and book location</summary></details>
-    <details class="tools learn" id="slearn" data-learn="s" hidden><summary>See it and learn more</summary></details>
+    <details class="tools learn" id="slearn" data-learn="s"><summary>See it and learn more</summary></details>
     <div class="row" id="sactions" hidden><button type="button" class="btn" id="sbury">Bury until tomorrow</button><button type="button" class="btn" id="ssusp">Suspend</button></div>
     <p class="lstat" id="snote" role="status"></p>
     <p class="lstat" id="sync"></p>
@@ -343,7 +343,7 @@ img{max-width:100%}
     <p>One card for each distinct question in the source bank, worded as it appeared. Chapter, heading and page start empty; you fill them in on the back of a card. A suggested chapter, where the study-guide text supports one, is shown there as a suggestion only.</p>
     <details id="ver"><summary style="font-size:.75rem;padding:4px 0;cursor:pointer"><b>Build v29</b> &middot; 23 Dec 2026 &middot; what changed</summary>
       <ul class="log">
-        <li><b>v29</b> See it and learn more, under the grade buttons and on the back in Browse: one-tap Videos and Images searches built from the question and answer, an Edit search box that remembers your words, and your own saved links per card (kept in your backup).</li>
+        <li><b>v29</b> See it and learn more, under the question before you answer (searches use the question only, so the answer is not given away) and under the grade buttons after, and on the back in Browse: one-tap Videos and Images searches built from the question and answer, an Edit search box that remembers your words, and your own saved links per card (kept in your backup).</li>
         <li><b>v28</b> Fixed stray backslashes showing in card text (can\'t now reads can't).</li>
         <li><b>v27</b> Text size setting (Small, Default, Large, Extra large) for the question, choices and answers, and a larger question by default in test mode.</li>
         <li><b>v26</b> Unlocking no longer waits on the browser&rsquo;s key storage: if saving or reading the remembered key hangs, the app carries on instead of staying on Checking.</li>
@@ -597,13 +597,15 @@ window.startApp = function(PAY){
   /* ---------- see it and learn more: one-tap searches and my own links (two copies, one per view) ---------- */
   var STOPW={}; ('a an the of to in on for with and or is are was were be been being as at by from that this these those it its which what why how when where who whom whose do does did can could would should may might will shall following correct best most least not no yes all above below true false statement one type types kind considered consider called known term used use using provide provides provided include includes including excessive associated related about into than then also such each any both either neither more less during after before between within without per via your you they their them he she his her we our'.split(' ')).forEach(function(w){ STOPW[w]=1; });
   function kw(t){ return String(t||'').toLowerCase().replace(/[^a-z0-9\-\s]/g,' ').split(/\s+/).filter(function(w){ return w.length>1 && !STOPW[w] && /[a-z0-9]/.test(w); }); }
-  function autoQuery(c){
+  function autoQuery(c,pre){
+    if(pre){ var qs={}, qo=[]; kw(c[0]).forEach(function(w){ if(!qs[w]){ qs[w]=1; qo.push(w); } }); return qo.slice(0,8).join(' '); }   // before answering: question words only, so the answer is not given away
     var ans=c[1][c[2]]||'', q=kw(c[0]), a=kw(ans), short=String(ans).trim().split(/\s+/).length<=5;
     var all=(short?a.concat(q):q.slice(0,4).concat(a)), seen={}, out=[];
     all.forEach(function(w){ if(!seen[w]){ seen[w]=1; out.push(w); } });
     return out.slice(0,9).join(' ');
   }
-  function linkQuery(id){ var l=LINKS[id]; return (l && l.q) ? l.q : autoQuery(deck[idx[id]]); }
+  function linkQuery(id,pre){ var l=LINKS[id]; return (l && l.q) ? l.q : autoQuery(deck[idx[id]],pre); }
+  var learnPre={s:false,b:false};
   function saveLinks(id){ LINKS[id].at=new Date().toISOString(); lsSet(LS.links,LINKS); }
   function cleanUrl(raw){
     raw=String(raw||'').trim(); if(!raw) return null;
@@ -624,11 +626,11 @@ window.startApp = function(PAY){
       +'<p class="lstat" id="'+p+'rfst" aria-live="polite"></p>';
     box.appendChild(d); $(p+'rfed').hidden=true;
   });
-  function showLearn(p,id){
-    var q=linkQuery(id), e=encodeURIComponent(q);
+  function showLearn(p,id,pre){
+    pre=!!pre; learnPre[p]=pre; var q=linkQuery(id,pre), e=encodeURIComponent(q);
     $(p+'rfvid').href='https://www.youtube.com/results?search_query='+e;
     $(p+'rfimg').href='https://www.google.com/search?tbm=isch&q='+e;
-    $(p+'rfq').textContent=q; $(p+'rfin').value=q; $(p+'rfed').hidden=true; $(p+'rfeb').hidden=false; $(p+'rfst').textContent='';
+    $(p+'rfq').textContent=q; $(p+'rfin').value=q; $(p+'rfed').hidden=true; $(p+'rfeb').hidden=pre; $(p+'rfst').textContent='';
     var ul=$(p+'rfls'); ul.innerHTML=''; var l=(LINKS[id]&&LINKS[id].urls)||[];
     if(!l.length){ var li0=document.createElement('li'); li0.style.paddingRight='12px'; li0.style.color='var(--muted)'; li0.style.fontSize='.85rem'; li0.textContent='None yet. Paste a video, diagram or article you liked.'; ul.appendChild(li0); }
     l.forEach(function(it,i){
@@ -637,7 +639,7 @@ window.startApp = function(PAY){
       var rest=''; try{ var uu=new URL(it.u); rest=(uu.pathname+uu.search).replace(/^\/$/,''); if(rest.length>42) rest=rest.slice(0,41)+'…'; }catch(e){}
       if(rest){ sm.textContent=rest; a.appendChild(sm); }
       x.type='button'; x.textContent='×'; x.setAttribute('aria-label','Remove this link');
-      x.addEventListener('click',function(){ var id2=curLocId(p); if(!id2||!LINKS[id2]) return; LINKS[id2].urls.splice(i,1); saveLinks(id2); showLearn(p,id2); });
+      x.addEventListener('click',function(){ var id2=curLocId(p); if(!id2||!LINKS[id2]) return; LINKS[id2].urls.splice(i,1); saveLinks(id2); showLearn(p,id2,learnPre[p]); });
       li.appendChild(a); li.appendChild(x); ul.appendChild(li);
     });
   }
@@ -645,11 +647,11 @@ window.startApp = function(PAY){
     $(p+'rfeb').addEventListener('click',function(){ $(p+'rfed').hidden=false; this.hidden=true; $(p+'rfin').focus(); });
     $(p+'rfsv').addEventListener('click',function(){
       var id=curLocId(p); if(!id) return; var v=$(p+'rfin').value.trim().replace(/\s+/g,' ');
-      if(!v||v===autoQuery(deck[idx[id]])){ if(LINKS[id]){ delete LINKS[id].q; saveLinks(id); } } else { LINKS[id]=LINKS[id]||{urls:[]}; LINKS[id].q=v; saveLinks(id); }
-      showLearn(p,id); $(p+'rfst').textContent='Search saved for this card.';
+      if(!v||v===autoQuery(deck[idx[id]],false)){ if(LINKS[id]){ delete LINKS[id].q; saveLinks(id); } } else { LINKS[id]=LINKS[id]||{urls:[]}; LINKS[id].q=v; saveLinks(id); }
+      showLearn(p,id,learnPre[p]); $(p+'rfst').textContent='Search saved for this card.';
     });
     $(p+'rfrs').addEventListener('click',function(){
-      var id=curLocId(p); if(!id) return; if(LINKS[id]){ delete LINKS[id].q; saveLinks(id); } showLearn(p,id); $(p+'rfst').textContent='Back to the automatic words.';
+      var id=curLocId(p); if(!id) return; if(LINKS[id]){ delete LINKS[id].q; saveLinks(id); } showLearn(p,id,learnPre[p]); $(p+'rfst').textContent='Back to the automatic words.';
     });
     function addLink(){
       var id=curLocId(p); if(!id) return; var u=cleanUrl($(p+'rfurl').value);
@@ -658,7 +660,7 @@ window.startApp = function(PAY){
       if(LINKS[id].urls.some(function(x){ return x.u===u; })){ $(p+'rfst').textContent='That link is already saved.'; return; }
       var host=''; try{ host=new URL(u).hostname.replace(/^www\./,''); }catch(e){}
       LINKS[id].urls.push({u:u,t:host,at:new Date().toISOString()}); saveLinks(id);
-      $(p+'rfurl').value=''; showLearn(p,id); $(p+'rfst').textContent='Saved.';
+      $(p+'rfurl').value=''; showLearn(p,id,learnPre[p]); $(p+'rfst').textContent='Saved.';
     }
     $(p+'rfadd').addEventListener('click',addLink);
     $(p+'rfurl').addEventListener('keydown',function(e){ if(e.key==='Enter'){ e.preventDefault(); addLink(); } });
@@ -672,7 +674,8 @@ window.startApp = function(PAY){
     var tm=SET.style==='test';   // test mode keeps the question on screen after a pick
     sff.inert=f&&!tm; sfb.inert=!f; sff.setAttribute('aria-hidden',String(f&&!tm)); sfb.setAttribute('aria-hidden',String(!f));
     $('smore').hidden=!(tm&&f);
-    $('slearn').hidden=!f; $('sflipnav').hidden=f; $('grades').hidden=!f; if(f) sfb.scrollTop=0;
+    if(sCur && learnPre.s===f) showLearn('s',sCur,!f);
+    $('sflipnav').hidden=f; $('grades').hidden=!f; if(f) sfb.scrollTop=0;
   }
   function ivText(c, now){
     if(c.state===ST.Learning||c.state===ST.Relearning){ var m=Math.round((c.due.getTime()-now.getTime())/60000); return m<1?'<1m':m+'m'; }
@@ -714,7 +717,7 @@ window.startApp = function(PAY){
     var c=deck[idx[id]];
     $('sqs').textContent=c[0]; $('sstate').textContent=stateLabel(id);
     var isTest=SET.style==='test', showOth=SET.style==='choices';
-    fillBack($('sans'),$('sothers'),$('sqrecall'),c,showOth); showLoc('s',id); showHook('s',id); showLearn('s',id); $('slearn').open=false;
+    fillBack($('sans'),$('sothers'),$('sqrecall'),c,showOth); showLoc('s',id); showHook('s',id); showLearn('s',id,true); $('slearn').open=false; $('slearn').hidden=false;
     $('sothlbl').hidden=$('sothers').hidden=!showOth;
     scard.classList.toggle('t',isTest); $('v-study').classList.toggle('tm',isTest); $('sresult').textContent='';
     $('sflip').textContent = isTest ? 'I don’t know' : 'Show answer';
