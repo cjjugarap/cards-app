@@ -323,8 +323,9 @@ img{max-width:100%}
 
   <footer>
     <p>One card for each distinct question in the source bank, worded as it appeared. Chapter, heading and page start empty; you fill them in on the back of a card. A suggested chapter, where the study-guide text supports one, is shown there as a suggestion only.</p>
-    <details id="ver"><summary style="font-size:.75rem;padding:4px 0;cursor:pointer"><b>Build v27</b> &middot; 5 Nov 2026 &middot; what changed</summary>
+    <details id="ver"><summary style="font-size:.75rem;padding:4px 0;cursor:pointer"><b>Build v28</b> &middot; 23 Dec 2026 &middot; what changed</summary>
       <ul class="log">
+        <li><b>v28</b> Fixed stray backslashes showing in card text (can\'t now reads can't).</li>
         <li><b>v27</b> Text size setting (Small, Default, Large, Extra large) for the question, choices and answers, and a larger question by default in test mode.</li>
         <li><b>v26</b> Unlocking no longer waits on the browser&rsquo;s key storage: if saving or reading the remembered key hangs, the app carries on instead of staying on Checking.</li>
         <li><b>v25</b> Compact test mode: the question shrinks to its text, the four choices and I don&rsquo;t know sit right under it, and after a pick the grade buttons follow the choices. The memory hook and book location move into a collapsible.</li>
@@ -347,6 +348,9 @@ img{max-width:100%}
 window.startApp = function(PAY){
   'use strict';
   var deck = PAY.deck; // [question, [four options], index of the answer]
+  // some source text carries stray backslashes before quotes (can\'t); show them as plain quotes
+  var unesc = function(t){ return typeof t==='string' ? t.replace(/\\(['"])/g,'$1') : t; };
+  deck = deck.map(function(c){ var o=c.slice(); o[0]=unesc(o[0]); o[1]=o[1].map(unesc); if(typeof o[3]==='string') o[3]=unesc(o[3]); return o; });
   var SUG = PAY.sug, CT = PAY.titles;
   var N = deck.length;
   var $ = function(id){return document.getElementById(id)};
